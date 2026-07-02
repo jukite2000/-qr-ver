@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>수상한 취향 | SUSCOOP</title>
+  
+  <!-- Fonts via Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --comic-black: #111214;
+      --comic-yellow: #fde047;
+      --comic-blue: #0d2a76;
+      --comic-red: #c51921;
+      --comic-pink: #ec4899;
+      --comic-purple: #a855f7;
+      --paper-bg: #fcfaf2; /* Vintage comic paper */
+      --text-dark: #111214;
+      --text-muted: #4b5563;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #e2e8f0;
+      /* Comic halftone dot background */
+      background-image: radial-gradient(rgba(17, 18, 20, 0.15) 1.5px, transparent 1.5px);
+      background-size: 20px 20px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      font-family: 'Noto Sans KR', -apple-system, sans-serif;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Fullscreen canvas for particle hit effects */
+    #effect-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    /* Floating Comic Pop Art elements in background */
+    .pop-item {
+      position: absolute;
+      font-family: 'East Sea Dokdo', cursive;
+      color: rgba(13, 42, 118, 0.12);
+      z-index: 2;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .pop-item-1 { top: 12%; left: 10%; font-size: 5rem; transform: rotate(-15deg); }
+    .pop-item-2 { bottom: 15%; left: 12%; font-size: 6rem; color: rgba(236, 72, 153, 0.12); transform: rotate(20deg); }
+    .pop-item-3 { top: 15%; right: 12%; font-size: 7rem; color: rgba(236, 72, 153, 0.12); transform: rotate(10deg); }
+    .pop-item-4 { bottom: 12%; right: 10%; font-size: 5.5rem; transform: rotate(-25deg); }
+
+    /* Comic Book Panel Frame */
+    .outer-frame {
+      background: var(--paper-bg);
+      border: 6px solid var(--comic-black);
+      padding: 28px 20px;
+      box-shadow: 12px 12px 0px var(--comic-black);
+      border-radius: 4px;
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      z-index: 10;
+      animation: frame-entrance 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    }
+
+    @keyframes frame-entrance {
+      0% { transform: scale(0.9) rotate(-2deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* Calligraphy Brush Title */
+    .brush-title {
+      font-family: 'East Sea Dokdo', cursive;
+      font-size: 4.8rem;
+      line-height: 0.9;
+      color: var(--comic-blue);
+      margin-bottom: 24px;
+      text-shadow: 3px 3px 0px rgba(236, 72, 153, 0.15);
+      letter-spacing: -1px;
+      text-align: center;
+    }
+
+    .brush-title span {
+      color: var(--comic-pink);
+    }
+
+    /* Instruction Message Zone */
+    .instruction-zone {
+      margin-bottom: 24px;
+      z-index: 10;
+      text-align: center;
+    }
+
+    .main-message {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: var(--text-dark);
+      margin-bottom: 10px;
+      letter-spacing: -0.03em;
+      word-break: keep-all;
+      line-height: 1.35;
+    }
+
+    .sub-message {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+
+    /* Interactive Game Area (Drag and Drop layout) */
+    .game-zone {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      margin-bottom: 28px;
+      z-index: 20;
+      position: relative;
+      background: rgba(0, 0, 0, 0.02);
+      border: 2px dashed rgba(0, 0, 0, 0.1);
+      border-radius: 8px;
+      height: 190px;
+    }
+
+    /* Draggable Clothing Container */
+    .clothing-drag-wrapper {
+      width: 80px;
+      height: 80px;
+      position: relative;
+      z-index: 30;
+      touch-action: none; /* Prevents mobile page scrolling while dragging */
+    }
+
+    .clothing-character {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(4px 4px 0px rgba(0, 0, 0, 0.15));
+      cursor: grab;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .clothing-character:active {
+      cursor: grabbing;
+    }
+
+    /* Drag Guide Arrow Line */
+    .drag-guide-arrow {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--comic-black);
+      font-family: 'Gaegu', cursive;
+      font-size: 0.95rem;
+      font-weight: 700;
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .arrow-shaft {
+      width: 100%;
+      border-top: 3px dashed var(--comic-black);
+      position: relative;
+      margin-top: 4px;
+    }
+
+    .arrow-head {
+      position: absolute;
+      right: 0;
+      top: -6px;
+      width: 0;
+      height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 8px solid var(--comic-black);
+    }
+
+    /* Drop Zone Target: Character */
+    .person-target {
+      width: 110px;
+      height: 165px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.3s ease;
+    }
+
+    .person-target.bounce {
+      animation: person-bounce 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes person-bounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1) rotate(3deg); }
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Bold Flat Outlined Comic Buttons */
+    .btn-container {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 16px 24px;
+      font-size: 1.15rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.15s;
+      border-radius: 8px;
+      outline: none;
+      letter-spacing: -0.02em;
+      border: 4px solid var(--comic-black);
+    }
+
+    .btn-yes {
+      background-color: var(--comic-yellow);
+      color: var(--comic-black);
+      box-shadow: 4px 4px 0px var(--comic-black);
+    }
+
+    .btn-yes:hover:not(:disabled) {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px var(--comic-black);
+    }
+
+    .btn-yes:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px var(--comic-black);
+    }
+
+    .btn-yes:disabled {
+      background-color: #cbd5e1;
+      border-color: #94a3b8;
+      color: #64748b;
+      box-shadow: 4px 4px 0px #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .btn-no {
+      background-color: #ffffff;
+      color: var(--text-muted);
+      box-shadow: 4px 4px 0px var(--comic-black);
+    }
+
+    .btn-no:hover {
+      background-color: #fafafa;
+      color: var(--text-dark);
+      box-shadow: 6px 6px 0px var(--comic-black);
+      transform: translate(-2px, -2px);
+    }
+
+    .btn-no:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px var(--comic-black);
+    }
+
+    /* Skip Link styling */
+    .skip-game-link {
+      margin-top: 24px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #71717a;
+      text-decoration: underline;
+      cursor: pointer;
+      z-index: 20;
+      transition: color 0.2s;
+      text-align: center;
+      display: block;
+      width: 100%;
+    }
+    .skip-game-link:hover {
+      color: var(--comic-pink);
+    }
+
+    /* Fullscreen gate transition overlay */
+    .gate-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #ffffff;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .gate-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .loading-container {
+      width: 200px;
+      height: 16px;
+      border: 4px solid var(--comic-black);
+      padding: 2px;
+      background: white;
+      margin-bottom: 16px;
+    }
+
+    .loading-bar {
+      height: 100%;
+      background: var(--comic-pink);
+      width: 0%;
+      transition: width 1.2s ease-in-out;
+    }
+
+    .loading-text {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--comic-pink);
+      letter-spacing: -0.02em;
+    }
+
+    /* Cancel Safe Screen Zone */
+    .safe-zone {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Mobile adjustments */
+    @media (max-width: 480px) {
+      body { padding: 10px; }
+      .outer-frame { max-width: 300px; border-width: 5px; padding: 24px 16px; box-shadow: 8px 8px 0px var(--comic-black); }
+      .brush-title { font-size: 3.4rem; margin-bottom: 8px; }
+      .main-message { font-size: 1.15rem; }
+      .sub-message { font-size: 0.88rem; }
+      .btn { padding: 14px 18px; font-size: 0.95rem; border-width: 3px; }
+      .game-zone { height: 180px; }
+      .clothing-drag-wrapper { width: 70px; height: 70px; }
+      .person-target { width: 100px; height: 150px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Comic Sunburst Background -->
+  <div class="sunburst-bg"></div>
+
+  <!-- Effect Canvas for Hits -->
+  <canvas id="effect-canvas"></canvas>
+
+  <!-- Floating Technical typographic tags in background -->
+  <div class="pop-item pop-item-1">취향저격!</div>
+  <div class="pop-item pop-item-2">수상한!</div>
+  <div class="pop-item pop-item-3">QR</div>
+  <div class="pop-item pop-item-4">굿즈가득!</div>
+
+  <!-- Card Frame -->
+  <div class="outer-frame">
+    
+    <!-- Inner content area -->
+    <div class="inner-frame" id="main-content-frame" style="border: none; padding: 0;">
+      <!-- Calligraphy Brush Title -->
+      <div class="brush-title">수상한 <span>취향</span></div>
+
+      <!-- Game Instructions Zone -->
+      <div class="instruction-zone">
+        <div class="main-message" id="game-title">잠깐! 그냥 지나가실 건가요? 💖</div>
+        <div class="sub-message" id="game-desc">
+          왼쪽 옷을 드래그해서 무표정한 사람에게 입히세요!<br>
+          취향이 저격되면 게이트가 열립니다.
+        </div>
+      </div>
+
+      <!-- Interactive Drag & Drop Game Zone -->
+      <div class="game-zone" id="game-arena">
+        <!-- Draggable Clothing -->
+        <div class="clothing-drag-wrapper" id="clothing-drag">
+          <!-- Colorful streetwear jacket SVG -->
+          <svg class="clothing-character" viewBox="0 0 100 100" id="clothing-img">
+            <path d="M 50,10 C 50,2 45,2 45,8 C 45,15 50,15 50,20" fill="none" stroke="#111214" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M 30,22 L 70,22 L 75,70 L 25,70 Z" fill="#ec4899" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M 30,22 L 47,38 L 50,22 L 53,38 L 70,22" fill="none" stroke="#111214" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 30,24 L 15,55 L 23,58 L 30,36" fill="#a855f7" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M 70,24 L 85,55 L 77,58 L 70,36" fill="#a855f7" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <rect x="25" y="70" width="50" height="6" fill="#a855f7" stroke="#111214" stroke-width="3" stroke-linejoin="round"/>
+            <polygon points="50,42 52,47 58,47 53,51 55,57 50,53 45,57 47,51 42,47 48,47" fill="#fde047" stroke="#111214" stroke-width="2.5"/>
+          </svg>
+        </div>
+
+        <!-- Drag guide indicator -->
+        <div class="drag-guide-arrow" id="drag-arrow">
+          <span>옷 입히기!</span>
+          <div class="arrow-shaft">
+            <div class="arrow-head"></div>
+          </div>
+        </div>
+
+        <!-- Drop Target: Base character SVG -->
+        <div class="person-target" id="person-zone">
+          <svg class="person-svg" viewBox="0 0 120 180" style="width: 100%; height: 100%;">
+            <!-- Glow aura behind success -->
+            <circle id="aura-glow" cx="60" cy="90" r="55" fill="rgba(253, 224, 71, 0.2)" stroke="var(--comic-yellow)" stroke-width="3.5" stroke-dasharray="6,4" style="display: none; transform-origin: center; animation: spin 10s linear infinite;"/>
+            
+            <!-- Shadow -->
+            <ellipse cx="60" cy="165" rx="25" ry="6" fill="rgba(0,0,0,0.15)"/>
+            
+            <!-- Legs -->
+            <rect x="42" y="115" width="14" height="42" rx="4" fill="#3b82f6" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <rect x="64" y="115" width="14" height="42" rx="4" fill="#3b82f6" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M 38,157 L 56,157 L 56,165 L 36,165 Z" fill="#475569" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M 64,157 L 82,157 L 84,165 L 64,165 Z" fill="#475569" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+
+            <!-- Default Arms -->
+            <g id="left-arm-default">
+              <path d="M 35,62 L 24,95 L 32,97 L 40,68" fill="#94a3b8" stroke="#111214" stroke-width="4" stroke-linejoin="round"/>
+              <circle cx="27" cy="99" r="6" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+            </g>
+            <g id="right-arm-default">
+              <path d="M 85,62 L 96,95 L 88,97 L 80,68" fill="#94a3b8" stroke="#111214" stroke-width="4" stroke-linejoin="round"/>
+              <circle cx="93" cy="99" r="6" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+            </g>
+
+            <!-- Boring Clothes Torso -->
+            <g id="clothes-boring">
+              <path d="M 35,60 L 85,60 L 80,118 L 40,118 Z" fill="#94a3b8" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+              <path d="M 46,90 L 74,90 L 70,112 L 50,112 Z" fill="#64748b" stroke="#111214" stroke-width="3"/>
+              <line x1="55" y1="60" x2="55" y2="75" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+              <line x1="65" y1="60" x2="65" y2="78" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- Fancy Clothes Torso (Hidden by default) -->
+            <g id="clothes-fancy" style="display: none;">
+              <path d="M 35,60 L 85,60 L 80,118 L 40,118 Z" fill="#ec4899" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+              <path d="M 35,60 L 48,75 L 50,60 L 52,75 L 85,60" fill="none" stroke="#111214" stroke-width="4" stroke-linecap="round"/>
+              <path d="M 35,62 L 20,95 L 28,98 L 40,68" fill="#a855f7" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+              <path d="M 85,62 L 100,95 L 92,98 L 80,68" fill="#a855f7" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+              <rect x="40" y="112" width="40" height="6" fill="#a855f7" stroke="#111214" stroke-width="3" stroke-linejoin="round"/>
+              <polygon points="60,78 62,83 68,83 63,87 65,93 60,89 55,93 57,87 52,83 58,83" fill="#fde047" stroke="#111214" stroke-width="2"/>
+              <circle cx="23" cy="99" r="6" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+              <circle cx="97" cy="99" r="6" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+            </g>
+
+            <!-- Head/Face Elements -->
+            <rect x="54" y="47" width="12" height="15" fill="#fbcfe8" stroke="#111214" stroke-width="4.5" stroke-linejoin="round"/>
+            <circle cx="60" cy="35" r="18" fill="#fbcfe8" stroke="#111214" stroke-width="4.5"/>
+            <path d="M 40,32 C 40,15 50,12 60,15 C 70,12 80,15 80,32 C 82,32 80,26 76,24 C 74,20 68,18 60,20 C 52,18 46,20 44,24 C 40,26 38,32 40,32 Z" fill="#111214" stroke="#111214" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="41" cy="38" r="4" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+            <circle cx="79" cy="38" r="4" fill="#fbcfe8" stroke="#111214" stroke-width="3"/>
+
+            <!-- Face Bored (Default) -->
+            <g id="face-bored">
+              <line x1="50" y1="33" x2="56" y2="33" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+              <line x1="64" y1="33" x2="70" y2="33" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+              <line x1="54" y1="44" x2="66" y2="44" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- Face Happy (Shown on success) -->
+            <g id="face-happy" style="display: none;">
+              <polygon points="53,28 55,32 59,32 56,34 57,38 53,36 49,38 50,34 47,32 51,32" fill="#111214"/>
+              <polygon points="67,28 69,32 73,32 70,34 71,38 67,36 63,38 64,34 61,32 65,32" fill="#111214"/>
+              <path d="M 52,41 Q 60,54 68,41 Z" fill="#c51921" stroke="#111214" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M 54,42 Q 60,46 66,42 Z" fill="#ffffff"/>
+              <ellipse cx="46" cy="39" rx="4" ry="2.5" fill="#f43f5e" opacity="0.6"/>
+              <ellipse cx="74" cy="39" rx="4" ry="2.5" fill="#f43f5e" opacity="0.6"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="btn-container">
+        <button class="btn btn-yes" id="btn-proceed" disabled>입장하기</button>
+        <button class="btn btn-no" id="btn-cancel">돌아가기</button>
+      </div>
+
+      <!-- Skip Button for quick entry -->
+      <span class="skip-game-link" id="btn-skip-game">건너뛰고 바로 입장하기 ➡️</span>
+    </div>
+
+    <!-- Safe Shield Cancel Screen -->
+    <div class="inner-frame safe-zone" id="safe-content-frame" style="border: none; padding: 0;">
+      <div class="brush-title" style="color:var(--comic-pink);">취향 <span>존중!</span></div>
+      <div class="instruction-zone" style="margin-top:20px; text-align: center;">
+        <div class="main-message" style="font-size:1.8rem; margin-bottom:15px; color:var(--comic-black);">안전하게 대피 완료! 🛡️</div>
+        <div class="sub-message" style="font-size:1.05rem; line-height:1.6; margin-bottom:30px; color:var(--text-muted);">
+          안심하세요. 아무 일도 일어나지 않았습니다.<br>
+          스마트폰의 창(X)을 닫거나 뒤로 돌아가셔도 좋습니다.
+        </div>
+      </div>
+      <button class="btn btn-yes" onclick="location.reload()" style="max-width:200px; margin: 0 auto;">처음으로</button>
+    </div>
+
+  </div>
+
+  <!-- Loading gate transition screen -->
+  <div class="gate-overlay" id="gate-overlay">
+    <div class="loading-container">
+      <div class="loading-bar" id="loading-bar"></div>
+    </div>
+    <div class="loading-text">취향 저격 굿즈로 이동 중!</div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const targetUrl = 'https://smartstore.naver.com/suscoop?nl-ts-pid=jCMrAdqX5mhsslaJYbw-371836&tr=slsmn';
+      
+      const proceedBtn = document.getElementById('btn-proceed');
+      const cancelBtn = document.getElementById('btn-cancel');
+      const clothingWrapper = document.getElementById('clothing-drag');
+      const clothingImg = document.getElementById('clothing-img');
+      const personZone = document.getElementById('person-zone');
+      
+      const gameTitle = document.getElementById('game-title');
+      const gameDesc = document.getElementById('game-desc');
+      const dragArrow = document.getElementById('drag-arrow');
+      
+      const mainFrame = document.getElementById('main-content-frame');
+      const safeFrame = document.getElementById('safe-content-frame');
+
+      // Canvas setup for hit particle explosion
+      const canvas = document.getElementById('effect-canvas');
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      class HeartSparkleParticle {
+        constructor(x, y) {
+          this.x = x;
+          this.y = y;
+          this.size = Math.random() * 20 + 15;
+          this.speedX = (Math.random() - 0.5) * 14;
+          this.speedY = -(Math.random() * 10 + 4);
+          this.types = ['💖', '✨', '👕', '🌟', '💅', '🎀'];
+          this.type = this.types[Math.floor(Math.random() * this.types.length)];
+          this.opacity = 1;
+          this.rotation = Math.random() * 360;
+          this.rotationSpeed = (Math.random() - 0.5) * 5;
+          this.decay = Math.random() * 0.02 + 0.015;
+        }
+        update() {
+          this.x += this.speedX;
+          this.y += this.speedY;
+          this.speedY += 0.3; // Gravity
+          this.rotation += this.rotationSpeed;
+          this.opacity -= this.decay;
+        }
+        draw() {
+          ctx.save();
+          ctx.translate(this.x, this.y);
+          ctx.rotate((this.rotation * Math.PI) / 180);
+          ctx.globalAlpha = this.opacity;
+          ctx.font = `${this.size}px Arial`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(this.type, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      function spawnParticles(x, y) {
+        for (let i = 0; i < 20; i++) {
+          particles.push(new HeartSparkleParticle(x, y));
+        }
+      }
+
+      // Check URL parameters for custom messages
+      const urlParams = new URLSearchParams(window.location.search);
+      const customTitle = urlParams.get('title');
+      const customDesc = urlParams.get('desc');
+      if (customTitle) {
+        document.querySelector('.brush-title').innerHTML = customTitle.replace('취향', '<span>취향</span>').replace('QR', '<span>QR</span>');
+      }
+      if (customDesc) {
+        gameDesc.innerHTML = customDesc;
+      }
+
+      function animateParticles() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles = particles.filter(p => p.opacity > 0);
+        particles.forEach(p => {
+          p.update();
+          p.draw();
+        });
+        requestAnimationFrame(animateParticles);
+      }
+      animateParticles();
+
+      // Custom touch/mouse drag & drop implementation using Pointer Events
+      let isDragging = false;
+      let startX, startY;
+      let currentX = 0, currentY = 0;
+
+      clothingWrapper.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        startX = e.clientX - currentX;
+        startY = e.clientY - currentY;
+        clothingImg.style.cursor = 'grabbing';
+        clothingWrapper.style.transition = 'none';
+        clothingWrapper.setPointerCapture(e.pointerId);
+      });
+
+      clothingWrapper.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        currentX = e.clientX - startX;
+        currentY = e.clientY - startY;
+        clothingWrapper.style.transform = `translate(${currentX}px, ${currentY}px)`;
+      });
+
+      clothingWrapper.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        clothingWrapper.releasePointerCapture(e.pointerId);
+        clothingImg.style.cursor = 'grab';
+
+        // Check collision / distance to drop target
+        const clothingRect = clothingWrapper.getBoundingClientRect();
+        const personRect = personZone.getBoundingClientRect();
+
+        const clothingCenterX = clothingRect.left + clothingRect.width / 2;
+        const clothingCenterY = clothingRect.top + clothingRect.height / 2;
+        const personCenterX = personRect.left + personRect.width / 2;
+        const personCenterY = personRect.top + personRect.height / 2;
+
+        const distance = Math.hypot(clothingCenterX - personCenterX, clothingCenterY - personCenterY);
+
+        if (distance < 75) {
+          // Success drop!
+          clothingWrapper.style.display = 'none';
+          triggerSuccess();
+        } else {
+          // Bounce back to original position
+          clothingWrapper.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+          currentX = 0;
+          currentY = 0;
+          clothingWrapper.style.transform = 'translate(0px, 0px)';
+        }
+      });
+
+      function triggerSuccess() {
+        // 1. Transform character outfit and expression
+        document.getElementById('clothes-boring').style.display = 'none';
+        document.getElementById('left-arm-default').style.display = 'none';
+        document.getElementById('right-arm-default').style.display = 'none';
+        document.getElementById('face-bored').style.display = 'none';
+        
+        document.getElementById('clothes-fancy').style.display = 'block';
+        document.getElementById('face-happy').style.display = 'block';
+        document.getElementById('aura-glow').style.display = 'block';
+
+        // Add visual bounce animation to target
+        personZone.classList.add('bounce');
+        
+        // 2. Spawn heart/sparkle particle burst at the person position
+        const personRect = personZone.getBoundingClientRect();
+        spawnParticles(personRect.left + personRect.width / 2, personRect.top + personRect.height / 2);
+
+        // 3. Update messages
+        gameTitle.innerText = "취향 저격 완료! 💖";
+        gameDesc.innerText = "당신의 취향을 찾았습니다. 아래 버튼을 눌러 입장하세요!";
+        dragArrow.style.opacity = '0';
+
+        // 4. Enable proceed button
+        proceedBtn.removeAttribute('disabled');
+        proceedBtn.style.animation = 'button-pulse 1s infinite alternate';
+
+        // Dynamic button pulsing keyframe
+        const style = document.createElement('style');
+        style.innerHTML = `
+          @keyframes button-pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.03); }
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      // Redirect triggers
+      function triggerRedirect() {
+        const overlay = document.getElementById('gate-overlay');
+        const bar = document.getElementById('loading-bar');
+        
+        overlay.classList.add('active');
+        setTimeout(() => {
+          bar.style.width = '100%';
+        }, 50);
+
+        setTimeout(() => {
+          // Detect if a custom targetUrl was provided via URL parameter (used by the generator)
+          const customUrl = urlParams.get('redirect');
+          window.location.href = customUrl || targetUrl;
+        }, 1300);
+      }
+
+      proceedBtn.addEventListener('click', triggerRedirect);
+      document.getElementById('btn-skip-game').addEventListener('click', triggerRedirect);
+
+      // Cancel button triggers safe screen transition instead of buggy back redirects
+      cancelBtn.addEventListener('click', () => {
+        mainFrame.style.display = 'none';
+        safeFrame.style.display = 'flex';
+      });
+    });
+  </script>
+</body>
+</html>
